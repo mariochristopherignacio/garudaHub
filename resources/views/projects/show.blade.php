@@ -87,6 +87,47 @@
             color: #777;
             padding: 15px 0;
         }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: bold;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-family: Arial, sans-serif;
+        }
+
+        textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+
+        .error {
+            color: #b42318;
+            font-size: 13px;
+            margin-top: 4px;
+        }
+
+        .success {
+            background: #e2f5e9;
+            color: #207443;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+
+        .pick-form {
+            margin-top: 12px;
+        }
     </style>
 </head>
 <body>
@@ -95,6 +136,10 @@
     </header>
 
     <main>
+        @if (session('success'))
+            <div class="success">{{ session('success') }}</div>
+        @endif
+
         <div class="card">
             <h2>{{ $project->judul }}</h2>
 
@@ -116,6 +161,54 @@
             <p>{{ $project->deskripsi }}</p>
         </div>
 
+        @auth
+            @if (
+                auth()->user()->role === 'developer' &&
+                $project->status === 'terbuka' &&
+                $project->batas_lelang->toDateString() >= now()->toDateString() &&
+                !$project->bids->contains('developer_id', auth()->id())
+            )
+                <div class="card">
+                    <h3>Ajukan Penawaran</h3>
+
+                    <form action="{{ route('bids.store', $project) }}" method="POST">
+                        @csrf
+
+                        <div class="form-group">
+                            <label for="harga">Harga Penawaran (Rp)</label>
+                            <input type="number" name="harga" id="harga"
+                                min="1" max="999999999999"
+                                value="{{ old('harga') }}" required>
+                            @error('harga')
+                                <p class="error">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div class="form-group">
+                            <label for="durasi">Durasi Pengerjaan (hari)</label>
+                            <input type="number" name="durasi" id="durasi"
+                                min="1" max="3650"
+                                value="{{ old('durasi') }}" required>
+                            @error('durasi')
+                                <p class="error">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div class="form-group">
+                            <label for="proposal">Proposal</label>
+                            <textarea name="proposal" id="proposal"
+                                maxlength="5000" required>{{ old('proposal') }}</textarea>
+                            @error('proposal')
+                                <p class="error">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <button type="submit" class="button">Kirim Penawaran</button>
+                    </form>
+                </div>
+            @endif
+        @endauth
+
         <div class="card">
             <h3>Daftar Penawaran</h3>
 
@@ -128,6 +221,17 @@
 
                     @if ($bid->is_winner)
                         <p class="winner">Penawaran terpilih</p>
+                    @elseif (
+                        auth()->check() &&
+                        auth()->user()->role === 'klien' &&
+                        auth()->id() === $project->client_id &&
+                        $project->status === 'terbuka' &&
+                        $project->batas_lelang->toDateString() >= now()->toDateString()
+                    )
+                        <form action="{{ route('bids.pick', $bid) }}" method="POST" class="pick-form">
+                            @csrf
+                            <button type="submit" class="button">Pilih sebagai Pemenang</button>
+                        </form>
                     @endif
                 </div>
             @empty
